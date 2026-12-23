@@ -27,14 +27,20 @@ main() {
         echo "$status"
     fi
 
-    if [[ -w $plugins ]]; then
-        rm -rf "${plugins:?}/$name"
-        cp -r "$name" "$plugins/$name"
-        echo "Done, the speakers are tuned from now on. Reboot once to see the switch in Decky."
-    else
-        echo "Done, the speakers are tuned from now on."
-        echo "Decky's plugin folder was not writable, so there is no switch in Game Mode."
+    if [[ ! -d $plugins ]]; then
+        echo "Done, the speakers are tuned from now on. Decky is not installed, so there is no switch."
+        return
     fi
+    # Decky keeps this folder owned by root.
+    echo "Adding the switch to Decky, which needs your password (Armada's default is \"armada\")."
+    if ! sudo -v; then
+        echo "The speakers are tuned from now on, but the switch in Decky was not added."
+        return
+    fi
+    sudo rm -rf "${plugins:?}/$name"
+    sudo cp -r "$name" "$plugins/$name"
+    sudo systemctl restart plugin_loader
+    echo "Done, the speakers are tuned from now on. The switch is in Decky: RP5 Speaker Tune."
 }
 
 main

@@ -42,7 +42,9 @@ scenario() {
     docker cp -q "$here/check.py" "$name:/check.py"
     docker exec "$name" bash -c "printf 'retroidpocket,rp5\0qcom,sm8250\0' >/etc/compat
         sed -i 's#/proc/device-tree/compatible#/etc/compat#' $tune
-        chmod -R a+rX /plugin"
+        chmod -R a+rX /plugin
+        mkdir -p /opt/pw-utils
+        mv /usr/bin/pw-* /opt/pw-utils/"
     wait_ready "$name"
     [[ $1 == first ]] || as_user "$name" python3 "$tune" enable
     if [[ $1 == reboot ]]; then

@@ -13,8 +13,8 @@ in Game Mode and on the desktop, after every reboot.
 - **Fails safe.** If the filter ever stops, sound goes straight to the speakers.
 
 > [!IMPORTANT]
-> Version 0.1 is tested on the audio software Armada ships, but **not yet on a real console**. The curve was measured
-> on Android, which processes sound a little differently, so it may need adjusting on Armada. Start at a low volume,
+> Tested so far on one Retroid Pocket 5, by ear. The curve was measured on Android, which processes sound a little
+> differently, so it may need adjusting on Armada. Start at a low volume,
 > and please [report how it sounds](../../issues).
 
 | Console | Curve |
@@ -31,7 +31,7 @@ in Game Mode and on the desktop, after every reboot.
 curl -fsSL https://raw.githubusercontent.com/OunissiDhiaEddine/RP5-AOSAF/main/install.sh | bash
 ```
 
-The speakers are tuned right away. Reboot once and the switch appears in Decky.
+The speakers are tuned right away. It asks for your password once, to add the switch to Decky.
 
 **Without leaving Game Mode.** Open Decky's settings, turn on Developer mode, then in the Developer tab choose
 *Install Plugin from URL* and enter:

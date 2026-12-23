@@ -59,6 +59,8 @@ def run(*argv, check=True, timeout=20):
     }
     try:
         result = subprocess.run(argv, env=env, capture_output=True, text=True, timeout=timeout)
+    except FileNotFoundError as error:
+        raise TuneError(f"{argv[0]} is not installed") from error
     except (OSError, subprocess.TimeoutExpired) as error:
         if check:
             raise TuneError(f"{argv[0]}: {error}") from error
@@ -108,28 +110,19 @@ def write(path, text):
     os.replace(temporary, path)
 
 
-def nodes():
-    """PipeWire's nodes as {id: properties}, or {} while it is not answering.
+def graph():
+    """PipeWire's nodes by name, as text; "" while it is not answering.
 
-    pw-cli rather than pw-dump: pw-dump prints invalid JSON when a node has a
-    parameter of a type it does not know, which real hardware can have.
+    wpctl comes with WirePlumber. The pw-* tools are a separate package, which
+    not every Armada image has.
     """
-    found, props = {}, {}
-    for line in run("pw-cli", "ls", "Node", check=False, timeout=15).stdout.splitlines():
-        if header := re.match(r"\s*id (\d+), type ", line):
-            props = found.setdefault(int(header[1]), {})
-        elif entry := re.match(r'\s*([\w.-]+) = "(.*)"$', line):
-            props[entry[1]] = entry[2]
-    return found
+    return run("wpctl", "status", "--name", check=False, timeout=15).stdout
 
 
-def speaker_sink(found):
-    for props in found.values():
-        name = props.get("node.name", "")
-        if (props.get("media.class") == "Audio/Sink" and name.startswith("alsa_output.")
-                and "Speaker" in name):
-            return name
-    return None
+def speaker_sink(text):
+    # The volume tells a sink from a stream that merely plays to it.
+    found = re.search(r"\d+\. (alsa_output\.\S*Speaker\S*)\s+\[vol:", text)
+    return found[1] if found else None
 
 
 def build_config(filters, sink, gain, limiter):
@@ -197,7 +190,7 @@ def render():
     sink = None
     deadline = time.monotonic() + 10
     while sink is None and time.monotonic() < deadline:
-        sink = speaker_sink(nodes())
+        sink = speaker_sink(graph())
         if sink is None:
             time.sleep(1)
     # Docked at boot there is no speaker yet; the filter waits for this name.
@@ -255,31 +248,30 @@ def is_enabled():
     return systemctl("is-enabled", UNIT, check=False).stdout.strip() == "enabled"
 
 
-def is_loaded(found):
-    return any(props.get("node.name") == INPUT_NODE for props in found.values())
+def is_loaded(text):
+    return re.search(rf"\d+\. {re.escape(INPUT_NODE)}\s", text) is not None
 
 
-def is_routed(speaker):
-    """Whether the filter currently feeds the speaker."""
-    port = ""
-    for line in run("pw-link", "-l", check=False, timeout=15).stdout.splitlines():
-        if not line.startswith(" "):
-            port = line
-        elif port.startswith(f"{speaker}:") and f"|<- {OUTPUT_NODE}:" in line:
-            return True
-    return False
+def target():
+    """The sink the running filter was told to sit in front of."""
+    try:
+        chain = json.loads(CONFIG.read_text())["context.modules"][-1]["args"]
+        return chain["capture.props"]["filter.smart.target"]["node.name"]
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        return None
 
 
 def status():
     _, curve = device()
-    found = nodes() if curve else {}
-    speaker = speaker_sink(found)
+    text = graph() if curve else ""
+    speaker = speaker_sink(text)
+    running = is_loaded(text)
     return {
         "supported": curve is not None,
         "device": curve["name"] if curve else None,
         "enabled": bool(curve) and is_enabled(),
-        "running": is_loaded(found),
-        "routed": bool(speaker) and is_routed(speaker),
+        "running": running,
+        "routed": running and speaker is not None and speaker == target(),
         "speaker": speaker,
         "loudness": loudness(),
         "loudness_min": LOUDNESS_MIN,
@@ -293,7 +285,7 @@ def start():
     # --no-block: finding the speaker can outlast a short command timeout.
     systemctl("restart", "--no-block", UNIT)
     # Judged by the service staying up, not by its node being listed: a tuning
-    # that works must not be turned off because the check itself failed.
+    # that works must not be turned off because listing nodes failed.
     steady_since = None
     deadline = time.monotonic() + 40
     while time.monotonic() < deadline:

@@ -4,6 +4,8 @@ Plays noise the way a game would, with no target, and records what reaches the
 fake speaker and headphone sinks.
 """
 import json
+import os
+import re
 import subprocess
 import sys
 import time
@@ -12,6 +14,10 @@ import numpy as np
 
 sys.path.insert(0, "/plugin/py_modules")
 from speaker_tune import tune  # noqa: E402
+
+# run.sh moves the pw-* tools here: not every Armada image has them, so tune.py
+# must do without, while these checks need them.
+os.environ["PATH"] += ":/opt/pw-utils"
 
 RATE = 48000
 SPEAKER = "alsa_output.platform-sound.HiFi__Speaker__sink"
@@ -73,7 +79,7 @@ def expected(freqs, loudness):
 
 def settle():
     for _ in range(20):
-        if tune.speaker_sink(tune.nodes()):
+        if tune.speaker_sink(tune.graph()):
             break
         time.sleep(0.5)
     time.sleep(1)
@@ -98,7 +104,7 @@ def flat(name, sink):
 
 
 def node_id(name):
-    return next(i for i, p in tune.nodes().items() if p.get("node.name") == name)
+    return int(re.search(rf"(\d+)\. {re.escape(name)}\s", tune.graph())[1])
 
 
 def first_run():
