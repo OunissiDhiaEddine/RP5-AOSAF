@@ -1,0 +1,11 @@
+{
+  "name": "RP5 Speaker Tune",
+  "author": "OunissiDhiaEddine",
+  "flags": [],
+  "api_version": 1,
+  "publish": {
+    "tags": ["audio", "speaker", "equalizer"],
+    "description": "One-tap speaker correction for the Retroid Pocket 5 and Flip 2 on Armada OS.",
+    "image": ""
+  }
+}
