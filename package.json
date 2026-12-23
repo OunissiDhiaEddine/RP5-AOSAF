@@ -1,6 +1,6 @@
 {
   "name": "rp5-speaker-tune",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "One-tap speaker correction for the Retroid Pocket 5 and Flip 2 on Armada OS",
   "license": "GPL-2.0-only",
   "private": true,

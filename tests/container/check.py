@@ -73,7 +73,7 @@ def expected(freqs, loudness):
 
 def settle():
     for _ in range(20):
-        if tune.speaker_sink(tune.graph()):
+        if tune.speaker_sink(tune.nodes()):
             break
         time.sleep(0.5)
     time.sleep(1)
@@ -98,14 +98,14 @@ def flat(name, sink):
 
 
 def node_id(name):
-    return next(i for i, p in tune.nodes(tune.graph()).items() if p.get("node.name") == name)
+    return next(i for i, p in tune.nodes().items() if p.get("node.name") == name)
 
 
 def first_run():
     flat("stock sound is untouched before enabling", SPEAKER)
     tune.enable()
     status = tune.status()
-    check("reports on", status["enabled"] and status["running"], json.dumps(status))
+    check("reports on", status["enabled"] and status["running"] and status["routed"], json.dumps(status))
     tuned("curve reaches the speaker", tune.LOUDNESS_DEFAULT)
     out = play(noise(0), SPEAKER)
     peak = 20 * np.log10(np.abs(out).max())

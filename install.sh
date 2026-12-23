@@ -21,6 +21,11 @@ main() {
 
     echo "Turning the speaker tuning on..."
     python3 "$name/py_modules/speaker_tune/tune.py" enable
+    status=$(python3 "$name/py_modules/speaker_tune/tune.py" status)
+    if [[ $status != *'"routed": true'* ]]; then
+        echo "It is on, but not connected to the speakers. Please report this:"
+        echo "$status"
+    fi
 
     if [[ -w $plugins ]]; then
         rm -rf "${plugins:?}/$name"

@@ -11,6 +11,7 @@ Usage: tune.py enable | disable | status | loudness <6-15> | uninstall
 import json
 import os
 import pwd
+import re
 import shutil
 import subprocess
 import sys
@@ -21,7 +22,6 @@ NAME = "rp5-speaker-tune"
 UNIT = f"{NAME}.service"
 INPUT_NODE = "rp5_speaker_tune.input"
 OUTPUT_NODE = "rp5_speaker_tune.output"
-CARD = "RetroidPocket"
 DEFAULT_SINK = "alsa_output.platform-sound.HiFi__Speaker__sink"
 
 LOUDNESS_MIN, LOUDNESS_MAX = 6, 15
@@ -108,27 +108,26 @@ def write(path, text):
     os.replace(temporary, path)
 
 
-def graph():
-    """PipeWire's objects, or [] while it is not answering."""
-    try:
-        return json.loads(run("pw-dump", check=False, timeout=15).stdout or "[]")
-    except ValueError:
-        return []
+def nodes():
+    """PipeWire's nodes as {id: properties}, or {} while it is not answering.
+
+    pw-cli rather than pw-dump: pw-dump prints invalid JSON when a node has a
+    parameter of a type it does not know, which real hardware can have.
+    """
+    found, props = {}, {}
+    for line in run("pw-cli", "ls", "Node", check=False, timeout=15).stdout.splitlines():
+        if header := re.match(r"\s*id (\d+), type ", line):
+            props = found.setdefault(int(header[1]), {})
+        elif entry := re.match(r'\s*([\w.-]+) = "(.*)"$', line):
+            props[entry[1]] = entry[2]
+    return found
 
 
-def nodes(objects):
-    return {
-        item["id"]: (item.get("info") or {}).get("props") or {}
-        for item in objects if item.get("type") == "PipeWire:Interface:Node"
-    }
-
-
-def speaker_sink(objects):
-    for props in nodes(objects).values():
+def speaker_sink(found):
+    for props in found.values():
         name = props.get("node.name", "")
-        card = props.get("alsa.card_name") or props.get("api.alsa.card.name")
-        where = f"{name} {props.get('device.profile.name', '')}"
-        if props.get("media.class") == "Audio/Sink" and card == CARD and "Speaker" in where:
+        if (props.get("media.class") == "Audio/Sink" and name.startswith("alsa_output.")
+                and "Speaker" in name):
             return name
     return None
 
@@ -198,7 +197,7 @@ def render():
     sink = None
     deadline = time.monotonic() + 10
     while sink is None and time.monotonic() < deadline:
-        sink = speaker_sink(graph())
+        sink = speaker_sink(nodes())
         if sink is None:
             time.sleep(1)
     # Docked at boot there is no speaker yet; the filter waits for this name.
@@ -256,33 +255,32 @@ def is_enabled():
     return systemctl("is-enabled", UNIT, check=False).stdout.strip() == "enabled"
 
 
-def is_loaded(objects):
-    return any(props.get("node.name") == INPUT_NODE for props in nodes(objects).values())
+def is_loaded(found):
+    return any(props.get("node.name") == INPUT_NODE for props in found.values())
 
 
-def is_routed(objects):
+def is_routed(speaker):
     """Whether the filter currently feeds the speaker."""
-    names = {node: props.get("node.name") for node, props in nodes(objects).items()}
-    speaker = speaker_sink(objects)
-    for item in objects:
-        if item.get("type") == "PipeWire:Interface:Link":
-            info = item.get("info") or {}
-            if (names.get(info.get("output-node-id")) == OUTPUT_NODE and speaker
-                    and names.get(info.get("input-node-id")) == speaker):
-                return True
+    port = ""
+    for line in run("pw-link", "-l", check=False, timeout=15).stdout.splitlines():
+        if not line.startswith(" "):
+            port = line
+        elif port.startswith(f"{speaker}:") and f"|<- {OUTPUT_NODE}:" in line:
+            return True
     return False
 
 
 def status():
     _, curve = device()
-    objects = graph() if curve else []
+    found = nodes() if curve else {}
+    speaker = speaker_sink(found)
     return {
         "supported": curve is not None,
         "device": curve["name"] if curve else None,
         "enabled": bool(curve) and is_enabled(),
-        "running": is_loaded(objects),
-        "routed": is_routed(objects),
-        "speaker": speaker_sink(objects),
+        "running": is_loaded(found),
+        "routed": bool(speaker) and is_routed(speaker),
+        "speaker": speaker,
         "loudness": loudness(),
         "loudness_min": LOUDNESS_MIN,
         "loudness_max": LOUDNESS_MAX,
@@ -294,13 +292,19 @@ def start():
     systemctl("enable", UNIT)
     # --no-block: finding the speaker can outlast a short command timeout.
     systemctl("restart", "--no-block", UNIT)
-    # The node of the instance being replaced may linger for a moment.
-    time.sleep(1)
+    # Judged by the service staying up, not by its node being listed: a tuning
+    # that works must not be turned off because the check itself failed.
+    steady_since = None
     deadline = time.monotonic() + 40
     while time.monotonic() < deadline:
-        if is_loaded(graph()):
-            return
         time.sleep(0.5)
+        state = systemctl("show", "-P", "ActiveState", UNIT, check=False).stdout.strip()
+        if state != "active":
+            steady_since = None
+            continue
+        steady_since = steady_since or time.monotonic()
+        if time.monotonic() - steady_since >= 2:
+            return
     log = run("journalctl", "--user", "-u", UNIT, "-n", "5", "-o", "cat", check=False).stdout
     disable()
     raise TuneError(f"the filter did not start, so it was turned off again. {log.strip()}")
