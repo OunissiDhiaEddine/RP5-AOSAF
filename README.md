@@ -1,27 +1,40 @@
-# RP5 Speaker Tune
+<p align="center">
+  <img src="docs/logo.png" width="140" alt="RP5 Speaker Tune logo">
+</p>
 
-**One switch in Game Mode that fixes the Retroid Pocket 5 speakers on [Armada OS](https://armadaos.dev/).**
+<h1 align="center">RP5 Speaker Tune</h1>
 
-On Android the community fixes these speakers with
-[jdsp4rp5](https://github.com/kokoko3k/jdsp4rp5.app). It changes Android's own audio files, so it cannot run on
-Armada. This is a native version for Armada that uses the same measured curves. Turn it on once and it stays on,
-in Game Mode and on the desktop, after every reboot.
+<p align="center">
+  <b>One switch in Game Mode that fixes the Retroid Pocket 5 speakers on <a href="https://armadaos.dev/">Armada OS</a>.</b><br>
+  No system files changed · headphones untouched · about 1.5 ms of delay
+</p>
 
+<p align="center">
+  <a href="https://github.com/OunissiDhiaEddine/RP5-AOSAF/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/OunissiDhiaEddine/RP5-AOSAF?color=1b8cff"></a>
+  <a href="https://github.com/OunissiDhiaEddine/RP5-AOSAF/actions/workflows/build.yml"><img alt="Build status" src="https://github.com/OunissiDhiaEddine/RP5-AOSAF/actions/workflows/build.yml/badge.svg?branch=main"></a>
+  <img alt="Platform: Armada OS on ARM64" src="https://img.shields.io/badge/Armada_OS-ARM64-23232e">
+  <a href="LICENSE"><img alt="License: GPL-2.0" src="https://img.shields.io/badge/license-GPL--2.0-23232e"></a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/plugin.png" width="820" alt="The plugin's panel, with the tuning on and off">
+</p>
+
+<p align="center"><sub>Rendered from the plugin's own interface code outside Steam, so the styling differs slightly on the console.</sub></p>
+
+## Why
+
+The Retroid Pocket 5 speakers sound bad out of the box. On Android, the community fixes them with
+[jdsp4rp5](https://github.com/kokoko3k/jdsp4rp5.app), which works by changing Android's own audio files, so it cannot
+run on Armada. This is a native version for Armada, built on the same measured curves.
+
+## Features
+
+- **Set it once.** The tuning comes back after every reboot, in Game Mode and on the desktop.
 - **Only the built-in speakers change.** Headphones and HDMI are left alone.
-- **No root and no system files touched.** Your volume buttons work as before.
-- **About 1.5 ms of added delay**, so it is fine for games.
+- **Made for games.** It adds about 1.5 ms of delay. The Android version adds about 70 ms.
 - **Fails safe.** If the filter ever stops, sound goes straight to the speakers.
-
-> [!IMPORTANT]
-> Tested so far on one Retroid Pocket 5, by ear. The curve was measured on Android, which processes sound a little
-> differently, so it may need adjusting on Armada. Start at a low volume,
-> and please [report how it sounds](../../issues).
-
-| Console | Curve |
-| --- | --- |
-| Retroid Pocket 5 | Yes |
-| Retroid Pocket Flip 2 | Yes, but the automated tests only cover the Pocket 5 |
-| Anything else | No measured curve, so it refuses to turn on |
+- **Leaves the system alone.** Everything lives in your home folder, and the volume buttons work as before.
 
 ## Install
 
@@ -31,7 +44,8 @@ in Game Mode and on the desktop, after every reboot.
 curl -fsSL https://raw.githubusercontent.com/OunissiDhiaEddine/RP5-AOSAF/main/install.sh | bash
 ```
 
-The speakers are tuned right away. It asks for your password once, to add the switch to Decky.
+The speakers are tuned right away. It asks for your password once, to add the switch to Decky, and the Steam interface
+reloads at the end.
 
 **Without leaving Game Mode.** Open Decky's settings, turn on Developer mode, then in the Developer tab choose
 *Install Plugin from URL* and enter:
@@ -41,6 +55,18 @@ https://github.com/OunissiDhiaEddine/RP5-AOSAF/releases/latest/download/rp5-spea
 ```
 
 Then open **RP5 Speaker Tune** in the quick access menu and turn on **Tune speakers**.
+
+### Supported consoles
+
+| Console | Status |
+| --- | --- |
+| Retroid Pocket 5 | Works, confirmed by ear on one console |
+| Retroid Pocket Flip 2 | Has its own curve, not tried on a console yet |
+| Anything else | No measured curve, so it refuses to turn on |
+
+> [!NOTE]
+> The curves were measured on Android, which processes sound a little differently, so they may need adjusting on
+> Armada. Start at a low volume, and please [report how it sounds](../../issues).
 
 ## Use
 
@@ -58,7 +84,8 @@ To remove it, uninstall the plugin in Decky. Without Decky:
 python3 ~/.local/share/rp5-speaker-tune/tune.py uninstall
 ```
 
-## If something is wrong
+<details>
+<summary><b>If something is wrong</b></summary>
 
 Run this in Konsole and put the output in an [issue](../../issues):
 
@@ -68,29 +95,57 @@ python3 ~/.local/share/rp5-speaker-tune/tune.py status; journalctl --user -u rp5
 
 If you also use an equalizer from another plugin, turn one of the two off, or both will apply.
 
+</details>
+
 ## How it works
 
 A systemd user service runs a PipeWire filter-chain. WirePlumber's *smart filter* policy inserts it in front of the
 speaker, and only when sound goes there:
 
-```
-game -> high-pass 250 Hz -> 9-band correction -> gain + limiter (-0.1 dB) -> speaker
+```mermaid
+flowchart LR
+    G[Game or app] --> D{Output}
+    D -->|Headphones, HDMI| H[Untouched]
+    D -->|Speakers| P
+    subgraph Speaker Tune
+        P[High-pass<br>250 Hz] --> E[9-band<br>correction] --> L[Gain and<br>limiter]
+    end
+    L --> S[Built-in speakers]
 ```
 
-- The correction is the community curve fitted with 9 biquads, within 1 dB on the Pocket 5 and 1.5 dB on the Flip 2
-  (`tools/fit_eq.py`).
-- The high-pass is not in the Android version. It removes bass the speakers cannot play, which would only strain them
-  and make the limiter work harder.
-- PipeWire has no limiter, so `dsp/limiter.c` adds a small one with 1.5 ms of lookahead.
+<p align="center">
+  <img src="docs/response.png" width="820" alt="Line chart: the filter's measured response follows the community curve from 480 Hz up, and removes bass below about 250 Hz">
+</p>
+
+<p align="center"><sub>Measured by playing noise through the running filter in the test container (<a href="docs/response.csv">data</a>).</sub></p>
+
+- **No added latency from the correction.** The community curve is fitted with 9 biquad filters, within 1 dB on the
+  Pocket 5 and 1.5 dB on the Flip 2 (`tools/fit_eq.py`).
+- **A limiter written for this.** PipeWire has none, so `dsp/limiter.c` adds a small stereo one with 1.5 ms of
+  lookahead. Its output never goes above -0.1 dB.
+- **A high-pass the Android version lacks.** It removes bass the speakers cannot play, which would only strain them and
+  make the limiter work harder.
+
+### Built with
+
+| Part | Technology |
+| --- | --- |
+| Limiter | C, as a LADSPA plugin cross-compiled for ARM64 |
+| Audio routing | PipeWire filter-chain, WirePlumber smart filters, systemd |
+| Control and installer | Python standard library, Bash |
+| Game Mode interface | TypeScript and React, on Decky Loader |
+| Tests | Booted Fedora containers with real PipeWire, on every push |
 
 ### Development
+
+This builds `out/rp5-speaker-tune.zip` and needs an ARM64 cross compiler:
 
 ```bash
 npm ci && tools/package.sh
 ```
 
-builds `out/rp5-speaker-tune.zip` and needs an ARM64 cross compiler. The next command boots Fedora 45 containers with
-real PipeWire and WirePlumber, and measures what reaches a fake speaker:
+This boots Fedora 45 containers with real PipeWire and WirePlumber, then measures what reaches a fake speaker after
+restarts, crashes, output changes and a reboot:
 
 ```bash
 tests/container/run.sh
@@ -101,4 +156,7 @@ Pushing a `v*` tag builds and publishes a release.
 ## Credits and license
 
 The speaker curves are by [kokoko3k](https://github.com/kokoko3k/jdsp4rp5.app), with the Pocket 5 curve improved by
-tobakutiku. Licensed under GPL-2.0, like the original.
+tobakutiku. Licensed under [GPL-2.0](LICENSE), like the original. Not affiliated with Retroid, Valve or Armada.
+
+**Also for the RP5:** [RP5 POD](https://github.com/OunissiDhiaEddine/RP5-Power-On-Demand), automatic per-app performance
+and fan profiles on Android.

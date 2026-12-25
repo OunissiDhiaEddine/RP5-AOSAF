@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 432 432" role="img" aria-label="RP5 Speaker Tune logo">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#23232e"/><stop offset="1" stop-color="#121217"/></linearGradient>
+    <linearGradient id="fg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#1b8cff"/><stop offset="1" stop-color="#3ee0d0"/></linearGradient>
+  </defs>
+  <circle cx="216" cy="216" r="216" fill="url(#bg)"/>
+  <g transform="translate(216 216) scale(1.2) translate(-213 -216)">
+  <path d="M100 178h38l58-50c6-5 14-1 14 7v162c0 8-8 12-14 7l-58-50h-38c-7 0-12-5-12-12v-52c0-7 5-12 12-12z" fill="url(#fg)"/>
+  <g stroke-width="20" stroke-linecap="round">
+    <g stroke="#3b3b48"><path d="M246 136v160M286 136v160M326 136v160"/></g>
+    <g stroke="url(#fg)"><path d="M246 232v64M286 172v124M326 206v90"/></g>
+  </g>
+  <g fill="#fff"><circle cx="246" cy="232" r="15"/><circle cx="286" cy="172" r="15"/><circle cx="326" cy="206" r="15"/></g>
+  </g>
+</svg>
