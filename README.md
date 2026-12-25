@@ -151,7 +151,7 @@ restarts, crashes, output changes and a reboot:
 tests/container/run.sh
 ```
 
-Pushing a `v*` tag builds and publishes a release.
+Pushing a `v*` tag, or publishing a release with one on GitHub, builds and attaches the plugin.
 
 ## Credits and license
 
